@@ -21,7 +21,7 @@ host_ocp4_deploy_installation_method: openshift_install
 # OR the flattened fields below, using Vault or a separate secrets file.
 # An undefined default preserves the existing 'is defined' and alias behavior.
 # Explicit null/empty/incomplete nested payloads are invalid; they do not trigger
-# fallback to flattened credentials or the controller's ambient az login.
+# fallback to flattened credentials. Set azure_use_cli_login to reuse az login.
 # azure_sandbox (mapping): credentials must be a list with exactly one mapping:
 #   credentials:
 #   - subscription_id: subscription UUID
@@ -37,6 +37,13 @@ azure_sandbox: "{{ undef(hint='Optional complete sandbox payload; otherwise supp
 azure_subscription: "{{ undef(hint='Supply azure_subscription or azure_subscription_id') }}"
 # azure_subscription_id (string): compatibility alias, also normalized on output.
 azure_subscription_id: "{{ undef(hint='Optional alias for azure_subscription') }}"
+# azure_use_cli_login (bool): reuse the current az login instead of a service principal.
+# The session is copied into the deployment's private Azure CLI directory and then
+# onto the bastion for ARO commands. Service principal fields are not required.
+azure_use_cli_login: false
+# azure_cli_login_config_dir (path): directory that already contains azureProfile.json.
+# AgnosticD's local agd runner mounts the host ~/.azure at /host-azure-cli.
+azure_cli_login_config_dir: "{{ lookup('env', 'AZURE_CONFIG_DIR') | default(lookup('env', 'HOME') ~ '/.azure', true) }}"
 # azure_service_principal_id (string): application/client UUID used for az login.
 azure_service_principal_id: "{{ undef(hint='Supply the sandbox service principal client ID') }}"
 # azure_service_principal_password (secret string): principal secret. Never commit

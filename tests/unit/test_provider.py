@@ -45,6 +45,27 @@ class ProviderTests(unittest.TestCase):
         self.assertIn('--password=SECRET', self.calls[0])
         self.assertNotIn('--subscription', self.calls[0])
 
+    def test_cli_login_copies_profile_and_checks_subscription(self):
+        source = tempfile.TemporaryDirectory()
+        self.addCleanup(source.cleanup)
+        Path(source.name, 'azureProfile.json').write_text('{}')
+        Path(source.name, 'msal_token_cache.json').write_text('{}')
+        self.az.auth = dict(auth_mode='cli', subscription_id='subscription',
+                            cli_config_dir=source.name, app_id='', password='', tenant='')
+        self.responses = [(0, {}), (0, {'id': 'subscription'})]
+        self.az.login()
+        self.assertNotIn('--service-principal', self.calls[0])
+        self.assertEqual(self.calls[0][:3], ['az', 'account', 'set'])
+        self.assertTrue((Path(self.tmp.name) / 'azureProfile.json').is_file())
+        self.assertEqual((Path(self.tmp.name) / 'azureProfile.json').stat().st_mode & 0o777, 0o600)
+
+    def test_cli_login_rejects_a_different_subscription(self):
+        Path(self.tmp.name, 'azureProfile.json').write_text('{}')
+        self.az.auth = dict(auth_mode='cli', subscription_id='subscription', app_id='', password='', tenant='')
+        self.responses = [(0, {}), (0, {'id': 'other-subscription'})]
+        with self.assertRaisesRegex(provider.AzureError, 'does not match azure_subscription'):
+            self.az.login()
+
     def test_account_locations_selects_subscription_before_using_current_account_syntax(self):
         locations = [{'name': 'eastus2', 'availabilityZoneMappings': [
             {'logicalZone': '1', 'physicalZone': 'eastus2-az2'}]}]

@@ -16,18 +16,25 @@ options:
         description: Azure subscription UUID.
         type: str
         required: true
+      auth_mode:
+        description: service_principal uses the supplied principal. cli reuses an existing az login.
+        type: str
+        default: service_principal
       app_id:
-        description: Service principal application/client UUID.
+        description: Service principal application/client UUID. Empty when auth_mode is cli.
         type: str
         required: true
       password:
-        description: Service principal secret, protected with no_log.
+        description: Service principal secret, protected with no_log. Empty when auth_mode is cli.
         type: str
         required: true
       tenant:
-        description: Tenant UUID or domain.
+        description: Tenant UUID or domain. Empty when auth_mode is cli.
         type: str
         required: true
+      cli_config_dir:
+        description: Host Azure CLI configuration directory to copy when auth_mode is cli.
+        type: path
       resource_group:
         description: Existing sandbox resource group, retained for the normalized role contract.
         type: str
@@ -274,8 +281,11 @@ def argument_spec():
                             pull_secret=dict(type='raw', no_log=True))
     return dict(
         auth=dict(type='dict', required=True, options=dict(
-            subscription_id=dict(type='str', required=True), app_id=dict(type='str', required=True),
+            subscription_id=dict(type='str', required=True),
+            auth_mode=dict(type='str', default='service_principal', choices=['service_principal', 'cli']),
+            app_id=dict(type='str', required=True),
             password=dict(type='str', required=True, no_log=True), tenant=dict(type='str', required=True),
+            cli_config_dir=dict(type='path'),
             resource_group=dict(type='str'), azure_region=dict(type='str'))),
         settings=dict(type='dict', required=True, options=settings_options),
         config_dir=dict(type='path', required=True), project=dict(type='str', required=True),

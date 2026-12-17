@@ -56,8 +56,9 @@ When `azure_sandbox` is defined it is authoritative, must contain exactly one
 complete credential, and is never filled from flat variables. To use flat
 credentials, omit `azure_sandbox` entirely; setting it to null or an empty mapping
 is invalid. The flat `azure_subscription_id` and `azure_tenant_id` aliases apply
-only when their corresponding canonical variables are undefined. Neither form
-uses an ambient `az login` session as its authentication source.
+only when their corresponding canonical variables are undefined. Set
+`azure_use_cli_login: true` to copy an existing `az login` instead. That option
+cannot be combined with `azure_sandbox`.
 
 Nested sandbox metadata is accepted but excluded from `azure_auth`. The normalized
 mapping contains only the six documented credential fields. This keeps provider

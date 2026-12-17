@@ -35,8 +35,27 @@
          | items2dict }}
   no_log: true
 
+- name: Reject combining a sandbox principal with CLI login
+  when: azure_use_cli_login | bool and azure_sandbox is defined
+  ansible.builtin.fail:
+    msg: azure_use_cli_login cannot be combined with azure_sandbox. Omit the service principal payload.
+
+- name: Normalize CLI login authentication
+  when: azure_use_cli_login | bool
+  ansible.builtin.set_fact:
+    azure_auth:
+      auth_mode: cli
+      subscription_id: "{{ azure_subscription | default(azure_subscription_id | default('')) }}"
+      app_id: ""
+      password: ""
+      tenant: ""
+      cli_config_dir: "{{ azure_cli_login_config_dir }}"
+      resource_group: "{{ azure_resource_group | default('') }}"
+      azure_region: "{{ azure_region | default('') }}"
+  no_log: true
+
 - name: Normalize flattened sandbox authentication
-  when: azure_sandbox is not defined
+  when: azure_sandbox is not defined and not (azure_use_cli_login | bool)
   ansible.builtin.set_fact:
     azure_auth:
       subscription_id: "{{ azure_subscription | default(azure_subscription_id | default('')) }}"
@@ -53,7 +72,7 @@
     - azure_auth[item] | default(none) is string
     - azure_auth[item] | default('') | length > 0
     fail_msg: "Missing Azure credential field {{ item }}; provide a complete azure_sandbox payload or the flattened Azure variables"
-  loop: [subscription_id, app_id, password, tenant, resource_group, azure_region]
+  loop: "{{ ['subscription_id', 'resource_group', 'azure_region'] + ([] if azure_use_cli_login | bool else ['app_id', 'password', 'tenant']) }}"
 
 - name: Set provider settings
   ansible.builtin.set_fact:

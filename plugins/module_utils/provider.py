@@ -3,9 +3,16 @@ import json
 import ipaddress
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
+
+# Files that carry an `az login` session. Extensions and command logs stay behind.
+CLI_SESSION_FILES = (
+    'azureProfile.json', 'msal_token_cache.json', 'msal_token_cache.bin',
+    'clouds.config', 'config', 'az.json', 'az.sess',
+)
 
 
 class AzureError(Exception):
@@ -30,7 +37,7 @@ def validate_names(settings, sandbox_group):
 
 class Azure:
     def __init__(self, auth, config_dir, project, runner=None):
-        self.auth, self.project = auth, project
+        self.auth, self.project, self.config_dir = auth, project, config_dir
         self.env = dict(os.environ, AZURE_CONFIG_DIR=config_dir,
                         AZURE_EXTENSION_USE_DYNAMIC_INSTALL='no')
         os.makedirs(config_dir, mode=0o700, exist_ok=True)
@@ -61,13 +68,44 @@ class Azure:
                 return None
             message = result.stderr
             for key in ('password', 'app_id'):
-                message = message.replace(self.auth[key], '<redacted>')
+                secret = self.auth.get(key) or ''
+                if secret:
+                    message = message.replace(secret, '<redacted>')
             raise AzureError(message)
         return json.loads(result.stdout) if result.stdout.strip() else None
 
     def login(self):
+        if self.auth.get('auth_mode') == 'cli':
+            self.import_cli_session()
+            self.call('account', 'set')
+            account = self.call('account', 'show')
+            signed_in = (account or {}).get('id', '')
+            if signed_in.lower() != self.auth['subscription_id'].lower():
+                raise AzureError('Signed-in Azure subscription does not match azure_subscription')
+            return
         self.call('login', '--service-principal', '--username', self.auth['app_id'],
                   '--password=' + self.auth['password'], '--tenant', self.auth['tenant'])
+
+    def import_cli_session(self):
+        """Copy an existing az login into this deployment's private CLI directory."""
+        profile = os.path.join(self.config_dir, 'azureProfile.json')
+        if os.path.isfile(profile):
+            return
+        source = self.auth.get('cli_config_dir') or ''
+        if not source or not os.path.isfile(os.path.join(source, 'azureProfile.json')):
+            raise AzureError('No Azure CLI login found. Run az login and set azure_cli_login_config_dir '
+                             'to that Azure CLI configuration directory.')
+        os.makedirs(self.config_dir, mode=0o700, exist_ok=True)
+        os.chmod(self.config_dir, 0o700)
+        for name in CLI_SESSION_FILES:
+            src = os.path.join(source, name)
+            if not os.path.isfile(src):
+                continue
+            dest = os.path.join(self.config_dir, name)
+            shutil.copy2(src, dest)
+            os.chmod(dest, 0o600)
+        if not os.path.isfile(profile):
+            raise AzureError('Azure CLI profile could not be copied from ' + source)
 
     def group(self, name, region, create=False):
         group = self.call('group', 'show', '--name', name, missing=True)

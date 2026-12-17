@@ -39,6 +39,13 @@
       src: "{{ hcp_credentials_tmp.path }}/request.pem"
     register: hcp_csr
 
+  - name: Copy the controller Azure CLI session to the bastion
+    when: hostvars.localhost.azure_auth.auth_mode | default('service_principal') == 'cli'
+    ansible.builtin.copy:
+      src: "{{ hostvars.localhost.azure_cli_config_dir }}/"
+      dest: "/home/{{ ansible_user }}/.azure-agnosticd/"
+      mode: preserve
+
   - name: Request temporary administrative credential
     agnosticd.cloud_provider_azure.azure_environment:
       action: hcp_credentials
