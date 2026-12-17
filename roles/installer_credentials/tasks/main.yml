@@ -1,5 +1,10 @@
 ---
 
+- name: Refuse CLI login for the IPI service principal file
+  when: azure_auth.auth_mode | default('service_principal') == 'cli'
+  ansible.builtin.fail:
+    msg: Self-managed OpenShift on Azure still requires a service principal. azure_use_cli_login is for ARO.
+
 - name: Install Azure CLI
   ansible.builtin.include_role:
     name: agnosticd.cloud_provider_azure.install_cli

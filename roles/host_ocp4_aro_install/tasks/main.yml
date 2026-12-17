@@ -33,6 +33,13 @@
     ansible.builtin.include_role:
       name: agnosticd.cloud_provider_azure.install_cli
 
+  - name: Copy the controller Azure CLI session to the bastion
+    when: hostvars.localhost.azure_auth.auth_mode | default('service_principal') == 'cli'
+    ansible.builtin.copy:
+      src: "{{ hostvars.localhost.azure_cli_config_dir }}/"
+      dest: "/home/{{ ansible_user }}/.azure-agnosticd/"
+      mode: preserve
+
   - name: Create or reconnect to ARO cluster
     block:
 

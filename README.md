@@ -76,8 +76,8 @@ azure_sandbox:
 ```
 
 If `azure_sandbox` is supplied, that payload is authoritative and must be
-complete. Missing fields are not filled from flattened credentials or ambient
-sessions. Without `azure_sandbox`, the flattened variables are normalized to the
+complete. Missing fields are not filled from flattened credentials or an
+`az login` session. Without `azure_sandbox`, the flattened variables are normalized to the
 same internal authentication/settings contract for provision, destroy and lifecycle.
 Only the six documented credential fields enter the normalized auth mapping;
 extra sandbox metadata is ignored. Module redaction protects secret fields rather
@@ -93,7 +93,9 @@ deployment's isolated CLI session. A selection failure stops the location lookup
 The existing zone defaults to `<guid>.azure.redhatworkshops.io` in the sandbox
 resource group. Override `azure_root_dns_zone` or `azure_dns_zone` as appropriate.
 The sandbox must delegate this zone from its parent. No parent-zone credentials
-are needed. Credentials are never obtained from ambient CLI sessions.
+are needed. Set `azure_use_cli_login: true` to copy an existing `az login`
+session instead of supplying a service principal. That session must already
+be signed in to `azure_subscription`. Self-managed IPI still requires a principal.
 
 Use subscription Owner or equivalent permissions for resource/provider creation,
 resource-group deletion and role assignments. ARO service-principal mode also
